@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <title>Neon Escape 2.0</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #020209;
+            color: white;
+            font-family: 'Orbitron', sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        canvas { display: block; cursor: none; }
+
+        /* ===== HUD ===== */
+        #hud {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            pointer-events: none;
+            z-index: 15;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .hud-left { display: flex; flex-direction: column; gap: 4px; }
+        .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+
+        .score-main {
+            font-size: 28px;
+            font-weight: 900;
+            color: #00ffff;
+            text-shadow: 0 0 20px #00ffff, 0 0 40px rgba(0,255,255,0.4);
+            letter-spacing: 2px;
+        }
+
+        .score-label {
+            font-size: 9px;
+            color: rgba(0,255,255,0.5);
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+
+        .hi-score { font-size: 13px; color: #ffff00; text-shadow: 0 0 10px yellow; }
+        .hi-label { font-size: 8px; color: rgba(255,255,0,0.5); letter-spacing: 2px; }
+
+        /* Shield bar */
+        #shieldBar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            z-index: 15;
+            pointer-events: none;
+        }
+        #shieldBar.visible { display: flex; }
+        .bar-label { font-size: 8px; color: #00aaff; letter-spacing: 2px; }
+        .bar-track {
+            width: 100%;
+            height: 6px;
+            background: rgba(0,100,200,0.2);
+            border-radius: 3px;
+            border: 1px solid rgba(0,150,255,0.3);
+            overflow: hidden;
+        }
+        #shieldFill {
+            height: 100%;
+            background: linear-gradient(90deg, #0044ff, #00ccff);
+            box-shadow: 0 0 10px #00ccff;
+            border-radius: 3px;
+            transition: width 0.1s;
+        }
+
+        /* Combo display */
+        #comboDisplay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 20;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        #comboDisplay.show { opacity: 1; }
+        #comboText {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 32px;
+            color: #ff8800;
+            text-shadow: 0 0 20px #ff8800, 4px 4px 0 #550000;
+            animation: comboPulse 0.3s ease-out;
+        }
+        #comboSub { font-size: 10px; color: rgba(255,136,0,0.7); letter-spacing: 3px; margin-top: 5px; }
+
+        @keyframes comboPulse {
+            0% { transform: scale(1.5); }
+            100% { transform: scale(1); }
+        }
+
+        /* ===== PAUSE BUTTON ===== */
+        #pauseBtn {
+            position: absolute; top: 15px; right: 70px;
+            background: rgba(0,255,255,0.08);
+            color: #00ffff;
+            border: 1px solid rgba(0,255,255,0.3);
+            padding: 8px 14px;
+            font-size: 10px;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            letter-spacing: 1px;
+            border-radius: 4px;
+            cursor: pointer;
+            z-index: 100;
+            backdrop-filter: blur(5px);
+            transition: all 0.2s;
+        }
+        #pauseBtn:hover { background: rgba(0,255,255,0.15); }
+
+        /* ===== LEVEL BADGE ===== */
+        #levelBadge {
+            position: absolute; top: 15px; right: 15px;
+            background: rgba(255,100,0,0.1);
+            border: 1px solid rgba(255,100,0,0.4);
+            color: #ff6400;
+            padding: 8px 12px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            border-radius: 4px;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        /* ===== POWERUP LEGEND ===== */
+        #legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 15;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            opacity: 0.7;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 8px;
+            color: rgba(255,255,255,0.6);
+            letter-spacing: 1px;
+        }
+        .legend-dot {
+            width: 10px; height: 10px;
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+
+        /* ===== OVERLAY SCREENS ===== */
+        .screen {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 300;
+            background: rgba(2, 2, 15, 0.95);
+        }
+
+        /* START SCREEN */
+        #startScreen {
+            background: radial-gradient(ellipse at center, rgba(0,30,50,0.98) 0%, rgba(2,2,15,0.99) 70%);
+        }
+
+        .game-title {
+            font-family: 'Press Start 2P', cursive;
+            font-size: clamp(24px, 6vw, 52px);
+            text-align: center;
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+        .title-neon { color: #00ffff; text-shadow: 0 0 30px #00ffff, 0 0 60px rgba(0,255,255,0.3); }
+        .title-escape { color: #ff6400; text-shadow: 0 0 30px #ff6400, 0 0 60px rgba(255,100,0,0.3); }
+        .title-version { font-size: 10px; color: rgba(255,255,255,0.3); letter-spacing: 4px; margin-bottom: 40px; }
+
+        .start-features {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 400px;
+        }
+        .feature-chip {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 6px 14px;
+            font-size: 8px;
+            color: rgba(255,255,255,0.5);
+            letter-spacing: 1px;
+        }
+
+        .btn-primary {
+            background: transparent;
+            border: 2px solid #00ffff;
+            color: #00ffff;
+            padding: 16px 40px;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 14px;
+            cursor: pointer;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0,255,255,0.15), transparent);
+            transition: left 0.5s;
+        }
+        .btn-primary:hover { background: rgba(0,255,255,0.08); text-shadow: 0 0 10px #00ffff; box-shadow: 0 0 20px rgba(0,255,255,0.2); }
+        .btn-primary:hover::before { left: 100%; }
+
+        /* GAME OVER SCREEN */
+        #gameOverScreen {
+            display: none;
+        }
+
+        .gameover-title {
+            font-family: 'Press Start 2P', cursive;
+            font-size: clamp(20px, 5vw, 36px);
+            color: #ff2244;
+            text-shadow: 0 0 20px #ff2244, 4px 4px 0 #550000;
+            animation: flickerRed 1s infinite;
+            margin-bottom: 30px;
+        }
+
+        @keyframes flickerRed {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .score-board {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 8px;
+            padding: 25px 40px;
+            margin-bottom: 30px;
+            text-align: center;
+            min-width: 250px;
+        }
+        .score-row { display: flex; justify-content: space-between; gap: 30px; margin: 8px 0; }
+        .score-row-label { font-size: 9px; color: rgba(255,255,255,0.4); letter-spacing: 2px; }
+        .score-row-val { font-size: 13px; color: #00ffff; font-weight: 700; }
+        .new-record {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 11px;
+            color: #ffff00;
+            text-shadow: 0 0 15px yellow;
+            animation: comboPulse 0.5s ease-out;
+            margin-bottom: 15px;
+            display: none;
+        }
+
+        .btn-secondary {
+            background: transparent;
+            border: 1px solid rgba(0,255,255,0.4);
+            color: rgba(0,255,255,0.7);
+            padding: 12px 30px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            letter-spacing: 2px;
+            border-radius: 4px;
+            transition: all 0.2s;
+            margin: 5px;
+        }
+        .btn-secondary:hover { background: rgba(0,255,255,0.08); color: #00ffff; }
+
+        /* PAUSE OVERLAY */
+        #pauseOverlay {
+            display: none;
+            background: rgba(2,2,15,0.85);
+            backdrop-filter: blur(10px);
+        }
+        .pause-title {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 28px;
+            color: #ffff00;
+            text-shadow: 0 0 20px yellow;
+            margin-bottom: 20px;
+        }
+        .pause-sub { font-size: 11px; color: rgba(255,255,255,0.4); letter-spacing: 2px; }
+
+        /* Floating score pop */
+        .score-pop {
+            position: absolute;
+            pointer-events: none;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: 18px;
+            z-index: 50;
+            animation: floatUp 1s ease-out forwards;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-60px) scale(0.7); }
+        }
+    </style>
+</head>
+<body>
+
+<!-- HUD -->
+<div id="hud">
+    <div class="hud-left">
+        <div class="score-label">SCORE</div>
+        <div class="score-main" id="scoreDisplay">0</div>
+    </div>
+    <div class="hud-right">
+        <div class="hi-label">BEST</div>
+        <div class="hi-score" id="highScoreDisplay">0</div>
+    </div>
+</div>
+
+<div id="levelBadge">LVL <span id="levelNum">1</span></div>
+
+<div id="shieldBar">
+    <div class="bar-label">⚡ SHIELD</div>
+    <div class="bar-track"><div id="shieldFill" style="width:100%"></div></div>
+</div>
+
+<div id="comboDisplay">
+    <div id="comboText">COMBO x3!</div>
+    <div id="comboSub">BONUS +15</div>
+</div>
+
+<div id="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#ffff00; box-shadow:0 0 5px yellow"></div>BOM - MUSNAHKAN SEMUA</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#00aaff; box-shadow:0 0 5px #00aaff"></div>SHIELD - PELINDUNG</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#00ff88; box-shadow:0 0 5px #00ff88"></div>SLOW - PERLAMBAT MUSUH</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ff44ff; box-shadow:0 0 5px #ff44ff"></div>MAGNET - SKOR BONUS</div>
+</div>
+
+<button id="pauseBtn">⏸ PAUSE</button>
+
+<!-- CANVAS -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- START SCREEN -->
+<div id="startScreen" class="screen">
+    <div class="game-title">
+        <div class="title-neon">NEON</div>
+        <div class="title-escape">ESCAPE</div>
+    </div>
+    <div class="title-version">VERSION 2.0</div>
+    <div class="start-features">
+        <div class="feature-chip">4 POWER-UPS</div>
+        <div class="feature-chip">COMBO SYSTEM</div>
+        <div class="feature-chip">HYPER MODE</div>
+        <div class="feature-chip">ENEMY TYPES</div>
+    </div>
+    <button class="btn-primary" onclick="startGame()">▶ START GAME</button>
+    <div style="margin-top: 25px; font-size: 9px; color: rgba(255,255,255,0.3); letter-spacing: 2px; text-align:center; line-height:2">
+        MOUSE / SENTUHAN LAYAR UNTUK GERAK<br>ESC UNTUK PAUSE
+    </div>
+</div>
+
+<!-- GAME OVER SCREEN -->
+<div id="gameOverScreen" class="screen">
+    <div class="gameover-title">GAME OVER</div>
+    <div id="newRecord" class="new-record">🏆 REKOR BARU!</div>
+    <div class="score-board">
+        <div class="score-row">
+            <div class="score-row-label">SCORE</div>
+            <div class="score-row-val" id="finalScore">0</div>
+        </div>
+        <div class="score-row">
+            <div class="score-row-label">BEST</div>
+            <div class="score-row-val" id="finalBest">0</div>
+        </div>
+        <div class="score-row">
+            <div class="score-row-label">LEVEL REACHED</div>
+            <div class="score-row-val" id="finalLevel">1</div>
+        </div>
+        <div class="score-row">
+            <div class="score-row-label">ENEMIES CLEARED</div>
+            <div class="score-row-val" id="finalKills">0</div>
+        </div>
+    </div>
+    <button class="btn-primary" onclick="resetGame()" style="margin-bottom:10px">▶ MAIN LAGI</button>
+    <button class="btn-secondary" onclick="showStartScreen()">↩ MENU</button>
+</div>
+
+<!-- PAUSE OVERLAY -->
+<div id="pauseOverlay" class="screen">
+    <div class="pause-title">PAUSED</div>
+    <div class="pause-sub" style="margin-bottom:30px">TEKAN ESC ATAU KLIK RESUME</div>
+    <button class="btn-primary" onclick="togglePause()">▶ RESUME</button>
+</div>
+
+<script>
+// ========================
+// AUDIO ENGINE (Web Audio API - no file needed!)
+// ========================
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+
+function getAudioCtx() {
+    if (!audioCtx) audioCtx = new AudioCtx();
+    return audioCtx;
+}
+
+function playTone(freq, type, duration, vol = 0.3) {
+    try {
+        const ac = getAudioCtx();
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ac.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.5, ac.currentTime + duration);
+        gain.gain.setValueAtTime(vol, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+        osc.start(ac.currentTime);
+        osc.stop(ac.currentTime + duration);
+    } catch(e) {}
+}
+
+function playBombSound() {
+    try {
+        const ac = getAudioCtx();
+        // Low rumble + noise burst
+        for (let i = 0; i < 3; i++) {
+            setTimeout(() => {
+                playTone(80 - i*20, 'sawtooth', 0.3, 0.4);
+                playTone(160 - i*30, 'square', 0.2, 0.3);
+            }, i * 60);
+        }
+    } catch(e) {}
+}
+
+function playPickupSound(type) {
+    const sounds = {
+        bomb: () => playBombSound(),
+        shield: () => { playTone(440, 'sine', 0.1); playTone(660, 'sine', 0.2); playTone(880, 'sine', 0.15); },
+        slow: () => { playTone(300, 'sine', 0.3); playTone(200, 'sine', 0.3); },
+        magnet: () => { playTone(523, 'triangle', 0.1); playTone(659, 'triangle', 0.1); playTone(784, 'triangle', 0.2); }
+    };
+    if (sounds[type]) sounds[type]();
+}
+
+function playDeathSound() {
+    playTone(440, 'sawtooth', 0.5, 0.5);
+    setTimeout(() => playTone(220, 'sawtooth', 0.8, 0.4), 100);
+}
+
+function playLevelUpSound() {
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => playTone(f, 'triangle', 0.15), i * 80));
+}
+
+function initAudio() {
+    getAudioCtx();
+    window.removeEventListener('touchstart', initAudio);
+    window.removeEventListener('mousedown', initAudio);
+}
+window.addEventListener('touchstart', initAudio);
+window.addEventListener('mousedown', initAudio);
+
+// ========================
+// CANVAS SETUP
+// ========================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// ========================
+// GAME STATE
+// ========================
+let highScore = parseInt(localStorage.getItem('neonEscape2_hi') || '0');
+document.getElementById('highScoreDisplay').innerText = highScore;
+document.getElementById('finalBest').innerText = highScore;
+
+let player, enemies, powerUps, particles, floatingTexts;
+let score, gameOver, isPaused, gameStarted;
+let enemySpeed, spawnRate, lastSpawn, powerUpTimer;
+let isHyperMode, hue;
+let shieldActive, shieldTimer, shieldDuration;
+let slowActive, slowTimer, slowDuration;
+let magnetActive, magnetTimer, magnetDuration;
+let level, killCount, comboCount, comboTimer;
+let hyperModeTextTimer;
+let bossActive, boss;
+let screenShake = { x: 0, y: 0, duration: 0 };
+
+const POWERUP_TYPES = ['bomb', 'shield', 'slow', 'magnet'];
+const POWERUP_COLORS = { bomb: '#ffff00', shield: '#00aaff', slow: '#00ff88', magnet: '#ff44ff' };
+const POWERUP_ICONS = { bomb: '💥', shield: '🛡', slow: '❄', magnet: '🧲' };
+
+// ========================
+// PARTICLE SYSTEM
+// ========================
+class Particle {
+    constructor(x, y, color, options = {}) {
+        this.x = x; this.y = y; this.color = color;
+        this.size = options.size || (Math.random() * 4 + 1);
+        this.speedX = options.speedX !== undefined ? options.speedX : (Math.random() - 0.5) * (options.spread || 10);
+        this.speedY = options.speedY !== undefined ? options.speedY : (Math.random() - 0.5) * (options.spread || 10);
+        this.alpha = 1;
+        this.decay = options.decay || 0.02;
+        this.gravity = options.gravity || 0;
+        this.shape = options.shape || 'rect';
+    }
+    update() {
+        this.x += this.speedX;
+        this.y += this.speedY + this.gravity;
+        this.speedX *= 0.95;
+        this.speedY *= 0.95;
+        this.alpha -= this.decay;
+    }
+    draw() {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, this.alpha);
+        ctx.fillStyle = this.color;
+        if (this.shape === 'circle') {
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillRect(this.x - this.size/2, this.y - this.size/2, this.size, this.size);
+        }
+        ctx.restore();
+    }
+}
+
+class FloatingText {
+    constructor(x, y, text, color, size = 16) {
+        this.x = x; this.y = y; this.text = text; this.color = color; this.size = size;
+        this.alpha = 1; this.vy = -2;
+    }
+    update() { this.y += this.vy; this.vy *= 0.92; this.alpha -= 0.025; }
+    draw() {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, this.alpha);
+        ctx.fillStyle = this.color;
+        ctx.font = `bold ${this.size}px Orbitron`;
+        ctx.textAlign = 'center';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = this.color;
+        ctx.fillText(this.text, this.x, this.y);
+        ctx.restore();
+    }
+}
+
+// ========================
+// ENEMY TYPES
+// ========================
+class Enemy {
+    constructor() {
+        const size = 20;
+        let x, y;
+        const side = Math.floor(Math.random() * 4);
+        if (side === 0) { x = Math.random() * canvas.width; y = -size; }
+        else if (side === 1) { x = canvas.width + size; y = Math.random() * canvas.height; }
+        else if (side === 2) { x = Math.random() * canvas.width; y = canvas.height + size; }
+        else { x = -size; y = Math.random() * canvas.height; }
+
+        this.x = x; this.y = y;
+        this.size = 20;
+        this.type = Math.random() < 0.15 ? 'fast' : (Math.random() < 0.1 ? 'big' : 'normal');
+        if (this.type === 'fast') { this.size = 12; this.color = '#ff8800'; }
+        else if (this.type === 'big') { this.size = 32; this.color = '#ff0044'; }
+        else { this.color = '#ff4444'; }
+
+        this.baseSpeed = (enemySpeed + Math.random() * 0.5) * (this.type === 'fast' ? 1.8 : this.type === 'big' ? 0.7 : 1);
+        this.angle = Math.atan2(player.y - this.y, player.x - this.x);
+        this.zigzagPhase = Math.random() * Math.PI * 2;
+        this.zigzagAmp = this.type === 'fast' ? 2 : 0;
+        this.alpha = 0; // Fade in
+    }
+    update(time) {
+        const effectiveSpeed = (slowActive ? this.baseSpeed * 0.4 : this.baseSpeed);
+        const targetAngle = Math.atan2(player.y - this.y, player.x - this.x);
+        this.angle += (targetAngle - this.angle) * (this.type === 'fast' ? 0.1 : 0.05);
+
+        this.x += Math.cos(this.angle) * effectiveSpeed + Math.sin(time * 0.05 + this.zigzagPhase) * this.zigzagAmp;
+        this.y += Math.sin(this.angle) * effectiveSpeed + Math.cos(time * 0.05 + this.zigzagPhase) * this.zigzagAmp;
+        if (this.alpha < 1) this.alpha = Math.min(1, this.alpha + 0.05);
+    }
+    draw() {
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        if (slowActive) {
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = '#00ff88';
+            ctx.fillStyle = '#aaffcc';
+        } else {
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = this.color;
+            ctx.fillStyle = this.color;
+        }
+        ctx.fillRect(this.x - this.size/2, this.y - this.size/2, this.size, this.size);
+        // Inner highlight
+        ctx.fillStyle = 'rgba(255,255,255,0.2)';
+        ctx.fillRect(this.x - this.size/2 + 2, this.y - this.size/2 + 2, this.size * 0.4, this.size * 0.4);
+        ctx.restore();
+    }
+    collidesWith(px, py, pSize) {
+        const halfP = pSize / 2;
+        const halfE = this.size / 2;
+        return Math.abs(px - this.x) < halfP + halfE && Math.abs(py - this.y) < halfP + halfE;
+    }
+}
+
+class PowerUp {
+    constructor() {
+        this.x = Math.random() * (canvas.width - 80) + 40;
+        this.y = Math.random() * (canvas.height - 80) + 40;
+        this.size = 22;
+        this.type = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
+        this.color = POWERUP_COLORS[this.type];
+        this.icon = POWERUP_ICONS[this.type];
+        this.pulse = 0;
+        this.lifetime = 12000; // 12 seconds
+        this.born = performance.now();
+        this.alpha = 0;
+    }
+    update(time) {
+        this.pulse = (this.pulse + 0.08) % (Math.PI * 2);
+        if (this.alpha < 1) this.alpha = Math.min(1, this.alpha + 0.04);
+    }
+    draw(time) {
+        const remaining = 1 - (performance.now() - this.born) / this.lifetime;
+        const s = this.size + Math.sin(this.pulse) * 3;
+        ctx.save();
+        ctx.globalAlpha = this.alpha * Math.max(0.3, remaining > 0.3 ? 1 : remaining / 0.3);
+
+        // Glow ring
+        const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, s * 1.5);
+        grad.addColorStop(0, this.color + '44');
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, s * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Box
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = this.color;
+        ctx.fillStyle = this.color + '33';
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 2;
+        ctx.fillRect(this.x - s/2, this.y - s/2, s, s);
+        ctx.strokeRect(this.x - s/2, this.y - s/2, s, s);
+
+        // Icon
+        ctx.font = `${s * 0.8}px serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(this.icon, this.x, this.y);
+
+        ctx.restore();
+    }
+    isExpired() {
+        return performance.now() - this.born > this.lifetime;
+    }
+}
+
+// ========================
+// GRID & VISUAL FX
+// ========================
+function drawGrid() {
+    const gridSize = 60;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = isHyperMode
+        ? `hsla(${hue}, 100%, 50%, 0.12)`
+        : 'rgba(0, 200, 255, 0.04)';
+
+    for (let x = 0; x < canvas.width; x += gridSize) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+    }
+    for (let y = 0; y < canvas.height; y += gridSize) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    }
+}
+
+function drawVignette() {
+    const grad = ctx.createRadialGradient(
+        canvas.width/2, canvas.height/2, canvas.height * 0.3,
+        canvas.width/2, canvas.height/2, canvas.height * 0.85
+    );
+    grad.addColorStop(0, 'transparent');
+    grad.addColorStop(1, 'rgba(0, 0, 10, 0.6)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+function doScreenShake(intensity, duration) {
+    screenShake.duration = duration;
+    screenShake.intensity = intensity;
+}
+
+function spawnBurstParticles(x, y, color, count = 20) {
+    for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2;
+        const speed = 3 + Math.random() * 7;
+        particles.push(new Particle(x, y, color, {
+            speedX: Math.cos(angle) * speed,
+            speedY: Math.sin(angle) * speed,
+            size: Math.random() * 4 + 1,
+            decay: 0.025,
+            gravity: 0.1
+        }));
+    }
+}
+
+// ========================
+// PLAYER DRAWING
+// ========================
+function drawPlayer() {
+    const px = player.x, py = player.y, ps = player.size;
+
+    // Shield visual
+    if (shieldActive) {
+        const shieldProgress = 1 - shieldTimer / shieldDuration;
+        ctx.save();
+        ctx.strokeStyle = `rgba(0, 150, 255, ${0.6 - shieldProgress * 0.4})`;
+        ctx.lineWidth = 3;
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = '#0099ff';
+        ctx.beginPath();
+        ctx.arc(px, py, ps + 10 + Math.sin(performance.now() * 0.005) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // Trail
+    if (isHyperMode) {
+        for (let i = 0; i < 2; i++) {
+            particles.push(new Particle(
+                px + (Math.random()-0.5)*5,
+                py + (Math.random()-0.5)*5,
+                `hsl(${hue}, 100%, 60%)`,
+                { size: Math.random() * 3 + 1, speedX: (Math.random()-0.5)*2, speedY: (Math.random()-0.5)*2, decay: 0.04, spread: 2 }
+            ));
+        }
+    }
+
+    ctx.save();
+    ctx.shadowBlur = isHyperMode ? 30 : 20;
+    ctx.shadowColor = player.color;
+
+    // Player body
+    ctx.fillStyle = player.color;
+    ctx.fillRect(px - ps/2, py - ps/2, ps, ps);
+
+    // Inner glow
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillRect(px - ps/2 + 3, py - ps/2 + 3, ps * 0.35, ps * 0.35);
+
+    // Diagonal speed lines
+    ctx.strokeStyle = player.color;
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.4;
+    for (let i = 1; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(px - ps/2 - i*6, py - ps/4);
+        ctx.lineTo(px - ps/2 - i*6, py + ps/4);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+// ========================
+// COMBO SYSTEM
+// ========================
+function triggerCombo(multiplier, bonusScore, x, y) {
+    const el = document.getElementById('comboDisplay');
+    document.getElementById('comboText').innerText = `COMBO x${multiplier}!`;
+    document.getElementById('comboSub').innerText = `BONUS +${bonusScore}`;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 1200);
+
+    floatingTexts.push(new FloatingText(x, y, `+${bonusScore}`, '#ff8800', 20));
+}
+
+function showScorePop(x, y, val, color = '#ffffff') {
+    floatingTexts.push(new FloatingText(x, y, `+${val}`, color, 14));
+}
+
+// ========================
+// POWERUP ACTIVATION
+// ========================
+function activatePowerUp(type, x, y) {
+    playPickupSound(type);
+    if (navigator.vibrate) navigator.vibrate(30);
+
+    if (type === 'bomb') {
+        doScreenShake(8, 15);
+        enemies.forEach(en => {
+            spawnBurstParticles(en.x, en.y, en.color, 12);
+        });
+        const bonus = enemies.length * 3;
+        killCount += enemies.length;
+        score += bonus;
+        enemies = [];
+        spawnBurstParticles(x, y, '#ffff00', 30);
+        floatingTexts.push(new FloatingText(canvas.width/2, canvas.height/2 - 30, `BOOM! +${bonus}`, '#ffff00', 22));
+    } else if (type === 'shield') {
+        shieldActive = true;
+        shieldTimer = 0;
+        shieldDuration = 5000;
+        document.getElementById('shieldBar').classList.add('visible');
+        floatingTexts.push(new FloatingText(x, y, 'SHIELD ON!', '#00aaff', 18));
+    } else if (type === 'slow') {
+        slowActive = true;
+        slowTimer = 0;
+        slowDuration = 6000;
+        floatingTexts.push(new FloatingText(x, y, 'FREEZE!', '#00ff88', 18));
+    } else if (type === 'magnet') {
+        magnetActive = true;
+        magnetTimer = 0;
+        magnetDuration = 4000;
+        floatingTexts.push(new FloatingText(x, y, 'MAGNET!', '#ff44ff', 18));
+    }
+}
+
+// ========================
+// LEVEL SYSTEM
+// ========================
+function checkLevel() {
+    const newLevel = Math.floor(score / 50) + 1;
+    if (newLevel > level) {
+        level = newLevel;
+        document.getElementById('levelNum').innerText = level;
+        playLevelUpSound();
+        doScreenShake(5, 10);
+        floatingTexts.push(new FloatingText(canvas.width/2, canvas.height/2 - 60, `LEVEL ${level}!`, '#ff8800', 24));
+        spawnBurstParticles(canvas.width/2, canvas.height/2, '#ff8800', 30);
+    }
+}
+
+// ========================
+// MAIN GAME LOOP
+// ========================
+let lastTime = 0;
+
+function update(time = 0) {
+    if (gameOver || isPaused || !gameStarted) return;
+
+    const dt = time - lastTime;
+    lastTime = time;
+
+    // Hyper mode trigger
+    if (score >= 150 && !isHyperMode) {
+        isHyperMode = true;
+        hyperModeTextTimer = 150;
+        if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 100]);
+    }
+
+    if (isHyperMode) {
+        hue = (hue + 3) % 360;
+        player.color = `hsl(${hue}, 100%, 55%)`;
+    }
+
+    // Screen shake
+    let shakeX = 0, shakeY = 0;
+    if (screenShake.duration > 0) {
+        shakeX = (Math.random() - 0.5) * screenShake.intensity;
+        shakeY = (Math.random() - 0.5) * screenShake.intensity;
+        screenShake.duration--;
+        screenShake.intensity *= 0.9;
+    }
+
+    ctx.save();
+    ctx.translate(shakeX, shakeY);
+
+    // Background
+    ctx.fillStyle = 'rgba(2, 2, 15, 0.75)';
+    ctx.fillRect(-10, -10, canvas.width + 20, canvas.height + 20);
+    drawGrid();
+    drawVignette();
+
+    // Speed scaling
+    if (!window.lastSpeedUpdate) window.lastSpeedUpdate = time;
+    if (time - window.lastSpeedUpdate > 4000) {
+        enemySpeed += 0.25;
+        window.lastSpeedUpdate = time;
+    }
+
+    // Spawn enemies
+    if (time - lastSpawn > spawnRate) {
+        const count = level >= 5 ? 2 : 1;
+        for (let c = 0; c < count; c++) enemies.push(new Enemy());
+        lastSpawn = time;
+        if (spawnRate > 280) spawnRate -= 4;
+        score += isHyperMode ? 2 : 1;
+        document.getElementById('scoreDisplay').innerText = score;
+        checkLevel();
+    }
+
+    // Spawn power-ups
+    if (powerUps.length < 2 && Math.random() < 0.003) {
+        powerUps.push(new PowerUp());
+    }
+    // Remove expired
+    powerUps = powerUps.filter(p => !p.isExpired());
+
+    // Update & draw power-ups
+    powerUps.forEach(p => {
+        p.update(time);
+        p.draw(time);
+        const dist = Math.hypot(player.x - p.x, player.y - p.y);
+        if (dist < 28) {
+            activatePowerUp(p.type, p.x, p.y);
+            powerUps = powerUps.filter(pp => pp !== p);
+        }
+    });
+
+    // Shield timer
+    if (shieldActive) {
+        shieldTimer += dt;
+        const pct = Math.max(0, 1 - shieldTimer / shieldDuration);
+        document.getElementById('shieldFill').style.width = (pct * 100) + '%';
+        if (shieldTimer >= shieldDuration) {
+            shieldActive = false;
+            document.getElementById('shieldBar').classList.remove('visible');
+        }
+    }
+
+    // Slow timer
+    if (slowActive) {
+        slowTimer += dt;
+        if (slowTimer >= slowDuration) slowActive = false;
+    }
+
+    // Magnet timer
+    if (magnetActive) {
+        magnetTimer += dt;
+        if (magnetTimer >= magnetDuration) magnetActive = false;
+        // Magnet: auto-score bonus
+        if (Math.random() < 0.05) {
+            score += 1;
+            document.getElementById('scoreDisplay').innerText = score;
+        }
+    }
+
+    // Draw player
+    drawPlayer();
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+        particles[i].update();
+        particles[i].draw();
+        if (particles[i].alpha <= 0) particles.splice(i, 1);
+    }
+
+    // Floating texts
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        floatingTexts[i].update();
+        floatingTexts[i].draw();
+        if (floatingTexts[i].alpha <= 0) floatingTexts.splice(i, 1);
+    }
+
+    // Enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        const en = enemies[i];
+        en.update(time);
+        en.draw();
+
+        if (en.collidesWith(player.x, player.y, player.size)) {
+            if (shieldActive) {
+                // Shield absorbs hit
+                spawnBurstParticles(en.x, en.y, '#0099ff', 15);
+                enemies.splice(i, 1);
+                killCount++;
+                score += 2;
+                playTone(200, 'sine', 0.2, 0.2);
+                doScreenShake(3, 5);
+                floatingTexts.push(new FloatingText(en.x, en.y - 20, 'BLOCKED!', '#00aaff', 12));
+            } else {
+                endGame();
+            }
+        }
+    }
+
+    // HYPER MODE text
+    if (hyperModeTextTimer > 0) {
+        ctx.save();
+        const alpha = hyperModeTextTimer / 150;
+        ctx.fillStyle = `hsla(${hue}, 100%, 60%, ${alpha})`;
+        ctx.font = "20px 'Press Start 2P'";
+        ctx.textAlign = "center";
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = player.color;
+        ctx.fillText("⚡ HYPER MODE ⚡", canvas.width/2, canvas.height/2 - 20);
+        ctx.font = "10px 'Press Start 2P'";
+        ctx.fillText("ACTIVATED", canvas.width/2, canvas.height/2 + 15);
+        ctx.restore();
+        hyperModeTextTimer--;
+    }
+
+    ctx.restore();
+
+    requestAnimationFrame(update);
+}
+
+// ========================
+// GAME CONTROL
+// ========================
+function startGame() {
+    document.getElementById('startScreen').style.display = 'none';
+    gameStarted = true;
+    getAudioCtx();
+    resetGame();
+}
+
+function showStartScreen() {
+    document.getElementById('gameOverScreen').style.display = 'none';
+    document.getElementById('startScreen').style.display = 'flex';
+    gameStarted = false;
+    gameOver = false;
+}
+
+function resetGame() {
+    score = 0;
+    level = 1;
+    killCount = 0;
+    comboCount = 0;
+    comboTimer = 0;
+    enemies = [];
+    powerUps = [];
+    particles = [];
+    floatingTexts = [];
+    spawnRate = 1000;
+    enemySpeed = 2;
+    isHyperMode = false;
+    hue = 180;
+    hyperModeTextTimer = 0;
+    shieldActive = false; shieldTimer = 0; shieldDuration = 5000;
+    slowActive = false; slowTimer = 0; slowDuration = 6000;
+    magnetActive = false; magnetTimer = 0; magnetDuration = 4000;
+    screenShake = { x: 0, y: 0, duration: 0, intensity: 0 };
+    gameOver = false;
+    isPaused = false;
+    gameStarted = true;
+
+    player = {
+        x: canvas.width / 2,
+        y: canvas.height / 2,
+        size: 15,
+        color: '#00ffff'
+    };
+
+    document.getElementById('scoreDisplay').innerText = 0;
+    document.getElementById('levelNum').innerText = 1;
+    document.getElementById('shieldBar').classList.remove('visible');
+    document.getElementById('gameOverScreen').style.display = 'none';
+    document.getElementById('pauseOverlay').style.display = 'none';
+
+    window.lastSpeedUpdate = performance.now();
+    lastSpawn = performance.now();
+    lastTime = performance.now();
+    powerUps.push(new PowerUp()); // Start with a powerup
+
+    requestAnimationFrame(update);
+}
+
+function endGame() {
+    if (gameOver) return;
+    gameOver = true;
+    playDeathSound();
+    doScreenShake(15, 20);
+    if (navigator.vibrate) navigator.vibrate([200, 50, 100]);
+
+    spawnBurstParticles(player.x, player.y, player.color, 40);
+
+    setTimeout(() => {
+        document.getElementById('finalScore').innerText = score;
+        document.getElementById('finalBest').innerText = Math.max(score, highScore);
+        document.getElementById('finalLevel').innerText = level;
+        document.getElementById('finalKills').innerText = killCount;
+
+        const newRecordEl = document.getElementById('newRecord');
+        if (score > highScore) {
+            highScore = score;
+            localStorage.setItem('neonEscape2_hi', highScore);
+            document.getElementById('highScoreDisplay').innerText = highScore;
+            newRecordEl.style.display = 'block';
+        } else {
+            newRecordEl.style.display = 'none';
+        }
+
+        document.getElementById('gameOverScreen').style.display = 'flex';
+    }, 800);
+}
+
+function togglePause(e) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    if (gameOver || !gameStarted) return;
+
+    isPaused = !isPaused;
+    const pauseOverlay = document.getElementById('pauseOverlay');
+    const pauseBtn = document.getElementById('pauseBtn');
+
+    if (isPaused) {
+        pauseOverlay.style.display = 'flex';
+        pauseBtn.innerText = '▶ RESUME';
+        pauseBtn.style.color = '#ffff00';
+        pauseBtn.style.borderColor = '#ffff00';
+    } else {
+        pauseOverlay.style.display = 'none';
+        pauseBtn.innerText = '⏸ PAUSE';
+        pauseBtn.style.color = '#00ffff';
+        pauseBtn.style.borderColor = 'rgba(0,255,255,0.3)';
+        lastTime = performance.now();
+        requestAnimationFrame(update);
+    }
+}
+
+// ========================
+// INPUT
+// ========================
+function movePlayer(clientX, clientY) {
+    if (gameOver || isPaused || !gameStarted) return;
+    const h = player.size / 2;
+    player.x = Math.max(h, Math.min(clientX, canvas.width - h));
+    player.y = Math.max(h, Math.min(clientY, canvas.height - h));
+}
+
+window.addEventListener('mousemove', e => movePlayer(e.clientX, e.clientY));
+window.addEventListener('touchmove', e => {
+    e.preventDefault();
+    movePlayer(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: false });
+
+window.addEventListener('keydown', e => { if (e.key === 'Escape') togglePause(); });
+
+const pauseBtn = document.getElementById('pauseBtn');
+pauseBtn.addEventListener('touchstart', togglePause, { passive: false });
+pauseBtn.addEventListener('click', e => { if (e.pointerType !== 'touch') togglePause(e); });
+
+// ========================
+// RESIZE
+// ========================
+window.addEventListener('resize', () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    if (!gameStarted) {
+        ctx.fillStyle = '#020209';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        drawGrid();
+    }
+});
+
+// Initial grid render
+ctx.fillStyle = '#020209';
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+drawGrid();
+</script>
+</body>
+</html>
